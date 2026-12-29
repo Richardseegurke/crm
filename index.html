@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Übungs-CRM</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#00463c;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif}
+main{width:min(420px,100%)}
+h1{font-size:40px;line-height:1.05;margin:0 0 10px}p{margin:0 0 20px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,button,a.w{font:inherit;width:100%;min-height:48px;padding:10px 14px;border-radius:8px;border:1px solid #e6f5c8}
+input{background:#fff;color:#10211d}
+button,a.w{display:block;margin-top:12px;background:#e6f5c8;color:#00332b;font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+button.leise{background:none;color:#fff}
+#err{color:#ffc2b6;min-height:24px;margin:12px 0 0}
+:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}[hidden]{display:none!important}
+</style></head><body>
+<main>
+<h1>Übungs-CRM</h1>
+<form id="f"><p>Gib dein Passwort ein, um die CRMs zu öffnen.</p>
+<label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
+<button id="los">Öffnen</button><p id="err" role="alert"></p></form>
+<div id="wahl" hidden><p>Welches CRM möchtest du öffnen?</p>
+<a class="w" href="?dachtechnik">Dachtechnik (Hersteller)</a><a class="w" href="?dachdecker">Dachdeckerbetrieb</a>
+<button class="leise" id="ab">Abmelden</button></div>
+</main>
+<script src="daten.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),SK='crm-schluessel',D=window.DATEN;
+const bin=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),b64=u=>btoa(String.fromCharCode(...u));
+const merk={get(){try{return sessionStorage.getItem(SK)}catch{return null}},set(v){try{v?sessionStorage.setItem(SK,v):sessionStorage.removeItem(SK)}catch{}}};
+// Passwort -> 64 Byte: 32 zum Entschlüsseln (AES-256), 32 zum Prüfen (HMAC)
+async function ableiten(pw){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bin(D.salt),iterations:D.runden},k,512))}
+async function auf(k){const iv=bin(D.iv),ct=bin(D.daten),al=new Uint8Array(iv.length+ct.length);al.set(iv);al.set(ct,iv.length);
+  const m=await crypto.subtle.importKey('raw',k.slice(32),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+  if(!await crypto.subtle.verify('HMAC',m,bin(D.mac),al))return null;
+  const a=await crypto.subtle.importKey('raw',k.slice(0,32),'AES-CBC',false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv},a,ct)))}
+function zeigen(apps){const n=location.search.slice(1);
+  if(!Object.hasOwn(apps,n)){$('f').hidden=true;$('wahl').hidden=false;return}
+  const h=apps[n].replace(/<div class="top"><b>(.*?)<\/b>/,'<div class="top"><b><a href="./" title="Zur Auswahl" style="color:inherit">$1</a></b>');
+  document.open();document.write(h);document.close()}
+$('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('los').disabled=true;$('los').textContent='Wird geöffnet …';
+  try{const k=await ableiten($('pw').value),a=await auf(k);if(a){merk.set(b64(k));$('pw').value='';zeigen(a);return}$('err').textContent='Das Passwort stimmt nicht.'}
+  catch{$('err').textContent='Das hat nicht geklappt. Bitte lade die Seite neu.'}
+  if($('los')){$('los').disabled=false;$('los').textContent='Öffnen'}};
+$('ab').onclick=()=>{merk.set(null);location.href='./'};
+// Erst nach dem Laden austauschen, sonst hängt document.write das CRM nur an diese Seite an
+const geladen=new Promise(r=>addEventListener('load',()=>setTimeout(r)));
+const s=merk.get();
+if(s&&D){$('f').hidden=true;const zurueck=()=>{merk.set(null);$('f').hidden=false};
+  Promise.all([auf(bin(s)),geladen]).then(([a])=>a?zeigen(a):zurueck()).catch(zurueck)}
+}
+</script></body></html>
