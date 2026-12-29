@@ -9,21 +9,17 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;col
 main{width:min(420px,100%)}
 h1{font-size:40px;line-height:1.05;margin:0 0 10px}p{margin:0 0 20px}
 label{display:block;font-weight:600;margin-bottom:6px}
-input,button,a.w{font:inherit;width:100%;min-height:48px;padding:10px 14px;border-radius:8px;border:1px solid #566b64}
+input,button{font:inherit;width:100%;min-height:48px;padding:10px 14px;border-radius:8px;border:1px solid #566b64}
 input{background:#0f1917;color:#e4ece9}
-button,a.w{display:block;margin-top:12px;background:#cfe3a8;color:#0b1a12;font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
-button.leise{background:none;color:#fff}
+button{display:block;margin-top:12px;background:#cfe3a8;color:#0b1a12;font-weight:600;cursor:pointer}
 #err{color:#ffc2b6;min-height:24px;margin:12px 0 0}
 :focus-visible{outline:3px solid #ff6f59;outline-offset:2px}[hidden]{display:none!important}
 </style></head><body>
 <main>
 <h1>Übungs-CRM</h1>
-<form id="f"><p>Gib dein Passwort ein, um die CRMs zu öffnen.</p>
+<form id="f"><p>Gib dein Passwort ein, um das CRM zu öffnen.</p>
 <label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
 <button id="los">Öffnen</button><p id="err" role="alert"></p></form>
-<div id="wahl" hidden><p>Welches CRM möchtest du öffnen?</p>
-<a class="w" href="?dachtechnik">Dachtechnik (Hersteller)</a><a class="w" href="?dachdecker">Dachdeckerbetrieb</a>
-<button class="leise" id="ab">Abmelden</button></div>
 </main>
 <script src="daten.js"></script>
 <script>
@@ -39,15 +35,13 @@ async function auf(k){const iv=bin(D.iv),ct=bin(D.daten),al=new Uint8Array(iv.le
   if(!await crypto.subtle.verify('HMAC',m,bin(D.mac),al))return null;
   const a=await crypto.subtle.importKey('raw',k.slice(0,32),'AES-CBC',false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv},a,ct)))}
-function zeigen(apps){const n=location.search.slice(1);
-  if(!Object.hasOwn(apps,n)){$('f').hidden=true;$('wahl').hidden=false;return}
-  const h=apps[n].replace(/<div class="top"><b>(.*?)<\/b>/,'<div class="top"><b><a href="./" title="Zur Auswahl" style="color:inherit">$1</a></b>');
+function zeigen(apps){const h=apps.dachtechnik.replace('<span id="fort"></span>','<span style="display:flex;gap:18px"><span id="fort"></span><a href="?abmelden" style="color:inherit">Abmelden</a></span>');
   document.open();document.write(h);document.close()}
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('los').disabled=true;$('los').textContent='Wird geöffnet …';
   try{const k=await ableiten($('pw').value),a=await auf(k);if(a){merk.set(b64(k));$('pw').value='';zeigen(a);return}$('err').textContent='Das Passwort stimmt nicht.'}
   catch{$('err').textContent='Das hat nicht geklappt. Bitte lade die Seite neu.'}
   if($('los')){$('los').disabled=false;$('los').textContent='Öffnen'}};
-$('ab').onclick=()=>{merk.set(null);location.href='./'};
+if(location.search=='?abmelden'){merk.set(null);history.replaceState(null,'','./')}
 // Erst nach dem Laden austauschen, sonst hängt document.write das CRM nur an diese Seite an
 const geladen=new Promise(r=>addEventListener('load',()=>setTimeout(r)));
 const s=merk.get();
